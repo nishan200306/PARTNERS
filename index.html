@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Pulse Dashboard</title>
+
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+  <script src="https://unpkg.com/parse/dist/parse.min.js"></script>
+
+  <style>
+    :root{
+      --bg:#f4f7fb; --card:#ffffff; --text:#111827; --muted:#6b7280; --header:#1f2937;
+      --green:#22c55e; --blue:#3b82f6; --amber:#f59e0b; --purple:#7c3aed; --teal:#06b6d4; --red:#ef4444;
+      --radius:16px; --shadow:0 8px 20px rgba(17,24,39,.06);
+    }
+    *{box-sizing:border-box} html,body{height:100%}
+    body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text)}
+    .appbar{position:sticky;top:0;z-index:30;background:var(--header);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:12px 16px;box-shadow:0 2px 10px rgba(0,0,0,.15)}
+    .left{display:flex;align-items:center;gap:10px}
+    .logo{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:conic-gradient(from 210deg at 50% 50%, #ef4444 0 45%, #fff 45% 55%, #10b981 55% 100%);color:#111827}
+    #appTitle{font-weight:800;letter-spacing:.3px}
+    #backBtn{all:unset;display:none;cursor:pointer;color:#fff;font-size:22px;width:36px;height:36px;border-radius:10px;place-items:center}
+    #backBtn.show{display:grid} #backBtn:hover{background:rgba(255,255,255,.1)}
+    .actions{display:flex;align-items:center;gap:12px}
+    .icon-btn{all:unset;cursor:pointer;color:#fff;font-size:22px;display:grid;place-items:center;width:36px;height:36px;border-radius:10px}
+    .icon-btn:hover{background:rgba(255,255,255,.1)} .hide{display:none !important}
+    .drawer-overlay{position:fixed;inset:0;background:rgba(0,0,0,.35);backdrop-filter:blur(1px);opacity:0;pointer-events:none;transition:opacity .2s ease;z-index:40}
+    .drawer-overlay.show{opacity:1;pointer-events:auto}
+    .drawer{position:fixed;top:0;right:0;height:100vh;width:86vw;max-width:340px;background:var(--card);box-shadow:-10px 0 24px rgba(0,0,0,.18);transform:translateX(100%);transition:transform .25s ease;z-index:50;display:flex;flex-direction:column;border-top-left-radius:14px;border-bottom-left-radius:14px;overflow:hidden}
+    .drawer.open{transform:translateX(0)}
+    .drawer header{display:flex;align-items:center;justify-content:space-between;padding:16px;font-weight:800;border-bottom:1px solid #e5e7eb;background:#f9fafb}
+    .drawer header .close{all:unset;cursor:pointer;font-size:22px;color:#374151;padding:6px;border-radius:8px}
+    .menu-item{display:flex;align-items:center;gap:12px;padding:16px;text-decoration:none;color:var(--text);font-weight:700;border-bottom:1px solid #f3f4f6}
+    .menu-item i{width:24px;text-align:center;color:#374151}
+    .menu-item:active{background:#f9fafb}
+    .page{display:none}.page.active{display:block}
+    .wrap{max-width:760px;margin:0 auto;padding:16px}
+    .spacer{height:10px}
+    .stat{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;margin:14px 0}
+    .bar{height:8px}
+    .stat-content{padding:18px}
+    .amount{font-size:44px;font-weight:800;line-height:1;letter-spacing:.3px}
+    .row{display:flex;align-items:center;gap:10px;margin-top:10px;color:#374151;font-weight:600}
+    .green{background:var(--green)} .blue{background:var(--blue)} .amber{background:var(--amber)} .purple{background:var(--purple)} .teal{background:var(--teal)} .red{background:var(--red)}
+    .btn{width:100%;border:none;cursor:pointer;color:#fff;font-weight:700;padding:16px 18px;border-radius:12px;font-size:16px;background:var(--red);display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 8px 14px rgba(239,68,68,.25)}
+    .btn:active{transform:translateY(1px)}
+    .form{margin-top:16px;background:var(--card);padding:16px;border-radius:var(--radius);box-shadow:var(--shadow)}
+    label{display:block;font-size:14px;color:#374151;margin-bottom:8px}
+    .control{position:relative;margin-bottom:14px}
+    select,input[type="text"],input[type="password"]{width:100%;padding:14px 14px;border-radius:12px;border:1px solid #e5e7eb;background:#fff;font-weight:600;color:#111827;outline:none}
+    .grid{display:grid;gap:14px} @media (min-width:640px){.grid{grid-template-columns:1fr 1fr}}
+    .code-list,.player-id-list{padding:4px 0 22px}
+    .code-card,.player-id-card{display:flex;align-items:center;justify-content:space-between;background:#f9fafb;border:1px solid #e5e7eb;border-radius:12px;padding:14px 14px;margin-top:12px}
+    .code,.player-id{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.5px;font-size:18px}
+    .copy-btn{all:unset;cursor:pointer;background:var(--header);color:#fff;padding:10px 12px;border-radius:10px;font-weight:700;display:inline-flex;align-items:center;gap:8px}
+    .status-badge{font-size:12px;font-weight:700;padding:4px 8px;border-radius:8px;color:#fff}
+    .status-badge.pending{background:var(--amber);color:#854d0e}
+    .status-badge.approved{background:var(--green);color:#14532d}
+    .saved-card{background:#f9fafb;border:1px solid #e5e7eb;border-radius:12px;padding:14px;margin-top:14px}
+    .lock-note{display:flex;align-items:center;gap:8px;color:#065f46;background:#d1fae5;border:1px solid #a7f3d0;padding:10px 12px;border-radius:10px;font-weight:700;margin-top:12px}
+    .tabs{display:flex;gap:10px;margin-bottom:10px}
+    .tab{flex:1;border:none;padding:12px;border-radius:12px;font-weight:800;cursor:pointer;background:#e5e7eb}
+    .tab.active{background:#111827;color:#fff}
+    .auth-note{color:#6b7280;margin:8px 0 0}
+    .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:70;display:grid;place-items:end center;opacity:0;pointer-events:none;transition:opacity .2s ease}
+    .modal-overlay.show{opacity:1;pointer-events:auto}
+    .sheet{width:min(760px,96vw);max-height:80vh;overflow:auto;background:var(--card);border-top-left-radius:18px;border-top-right-radius:18px;box-shadow:0 -10px 24px rgba(0,0,0,.25)}
+    .sheet header{position:sticky;top:0;background:#fff;z-index:2;display:flex;align-items:center;justify-content:space-between;padding:16px;border-bottom:1px solid #eef2f7;font-weight:800}
+    .sheet header .close{all:unset;cursor:pointer;font-size:22px;color:#374151;padding:6px;border-radius:8px}
+    .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(16px);background:#111827;color:#fff;padding:10px 14px;border-radius:10px;font-weight:700;letter-spacing:.2px;opacity:0;pointer-events:none;transition:all .25s ease;z-index:80}
+    .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+    .neg{color:var(--red)}
+    h3 {margin: 20px 0 10px;}
+    .empty-state { text-align: center; color: var(--muted); padding: 20px; background: #f9fafb; border-radius: 12px; border: 1px dashed #e5e7eb; margin-top: 12px; }
+  </style>
+</head>
+<body>
+  <header class="appbar">
+    <div class="left">
+      <button id="backBtn" aria-label="Back"><i class="fa-solid fa-arrow-left"></i></button>
+      <div class="logo">P</div>
+      <div id="appTitle">Pulse Dashboard</div>
+    </div>
+    <div class="actions">
+      <button id="profileBtn" class="icon-btn" title="Profile"><i class="fa-solid fa-user"></i></button>
+      <button id="menuBtn" class="icon-btn" title="Menu"><i class="fa-solid fa-bars"></i></button>
+    </div>
+  </header>
+
+  <div id="drawerOverlay" class="drawer-overlay"></div>
+  <aside id="drawer" class="drawer" aria-hidden="true">
+    <header><span>Menu</span><button id="drawerClose" class="close"><i class="fa-solid fa-xmark"></i></button></header>
+    <nav>
+      <a href="#" id="menuCommission" class="menu-item"><i class="fa-solid fa-sack-dollar"></i> Widrower Comison</a>
+      <a href="#" id="menuPromo" class="menu-item"><i class="fa-solid fa-gift"></i> Promo Code</a>
+      <a href="#" id="menuIdUpload" class="menu-item"><i class="fa-solid fa-id-card"></i> Player ID Upload</a>
+      <a href="#" id="menuActivePlayers" class="menu-item"><i class="fa-solid fa-users"></i> Active Players</a>
+      <a href="#" id="menuLogout" class="menu-item"><i class="fa-solid fa-right-from-bracket"></i> Log out</a>
+    </nav>
+  </aside>
+
+  <!-- Auth -->
+  <main id="page-auth" class="page">
+    <div class="wrap">
+      <div class="tabs">
+        <button id="tabRegister" class="tab active">Register</button>
+        <button id="tabLogin" class="tab">Login</button>
+      </div>
+      <div id="boxRegister" class="form">
+        <div class="control">
+          <label>Aff ID (5 digits)</label>
+          <input id="r_affId" type="text" readonly inputmode="numeric" pattern="[0-9]*">
+        </div>
+        <div class="control">
+          <label>Password (4 letters)</label>
+          <input id="r_password" type="text" readonly>
+        </div>
+        <button id="btnRegen" class="btn" style="margin-bottom:10px"><i class="fa-solid fa-arrows-rotate"></i> Generate again</button>
+        <button id="btnRegister" class="btn"><i class="fa-solid fa-user-plus"></i> Register</button>
+        <p class="auth-note">Use Aff ID + Password to login. Aff ID is unique.</p>
+      </div>
+      <div id="boxLogin" class="form" style="display:none">
+        <div class="control">
+          <label>Aff ID</label>
+          <input id="l_affId" type="text" placeholder="12345" maxlength="5" inputmode="numeric" pattern="[0-9]*">
+        </div>
+        <div class="control">
+          <label>Password</label>
+          <input id="l_password" type="password" placeholder="Your password" maxlength="4">
+        </div>
+        <button id="btnLogin" class="btn"><i class="fa-solid fa-right-to-bracket"></i> Login</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- Dashboard -->
+  <main id="page-dashboard" class="page">
+    <div class="wrap">
+      <section class="stat"><div class="bar green"></div><div class="stat-content"><div id="available" class="amount">Rs 0.00</div><div class="row"><i class="fa-solid fa-money-bill-wave" style="color:var(--green)"></i> AVAILABLE TO WITHDRAW</div></div></section>
+      <section class="grid"><div class="stat"><div class="bar blue"></div><div class="stat-content"><div id="today" class="amount">Rs 0.00</div><div class="row"><i class="fa-solid fa-bolt" style="color:var(--blue)"></i> TODAY</div></div></div><div class="stat"><div class="bar amber"></div><div class="stat-content"><div id="currentMonth" class="amount">Rs 0.00</div><div class="row"><i class="fa-solid fa-chart-line" style="color:var(--amber)"></i> CURRENT MONTH</div></div></div></section>
+      <section class="grid"><div class="stat"><div class="bar purple"></div><div class="stat-content"><div id="days30" class="amount">Rs 0.00</div><div class="row"><i class="fa-solid fa-calendar-days" style="color:var(--purple)"></i> 30 DAYS</div></div></div><div class="stat"><div class="bar teal"></div><div class="stat-content"><div id="total" class="amount">Rs 0.00</div><div class="row"><i class="fa-solid fa-circle-check" style="color:var(--teal)"></i> TOTAL</div></div></div></section>
+      <div class="spacer"></div>
+      <button id="refreshBtn" class="btn"><i class="fa-solid fa-rotate-right"></i> REFRESH STATISTICS</button>
+      <div class="form"><div class="control"><label for="interval">Time interval</label><select id="interval"><option>1 day</option><option>1 week</option><option selected>1 month</option><option>3 months</option></select></div><div class="control"><label for="currency">Currency</label><select id="currency"><option selected>LKR</option></select></div></div>
+    </div>
+  </main>
+
+  <!-- Promo Codes -->
+  <main id="page-promo" class="page"><div class="wrap"><section class="stat" style="padding:0"><div class="stat-content" style="padding-bottom:8px"><h2 style="margin:0 0 6px 0">Promo Codes</h2><p style="margin:0;color:#6b7280">Tap Copy to copy the code.</p></div></section><div id="codeList" class="code-list"></div></div></main>
+
+  <!-- Widrower Comison -->
+  <main id="page-commission" class="page"><div class="wrap"><section class="stat" style="padding:0"><div class="stat-content" style="padding-bottom:8px;display:flex;align-items:center;gap:10px"><i class="fa-solid fa-sack-dollar" style="font-size:22px;color:#065f46"></i><h2 style="margin:0">Widrower Comison</h2></div></section><div class="form" id="commissionFormCard"><div class="control"><label for="platform">Platform</label><select id="platform"><option value="">Select</option><option>1XBET</option><option>888STRZ</option><option>MELBET</option><option>PARIPULES</option></select></div><div class="control"><label for="c_userId">User ID</label><input id="c_userId" type="text" placeholder="Enter your platform user ID" maxlength="40" /></div><button id="commissionSaveBtn" class="btn"><i class="fa-solid fa-lock"></i> Save & Lock</button><div id="commissionLockedNote" class="lock-note" style="display:none"><i class="fa-solid fa-lock"></i> Saved & locked. You cannot edit these details.</div></div><div id="commissionSavedCard" class="saved-card" style="display:none"><b>Saved Details</b><div style="margin-top:8px;color:#374151"><div><b>Platform:</b> <span id="s_platform">-</span></div><div><b>User ID:</b> <span id="s_c_userId">-</span></div></div></div></div></main>
+  
+  <!-- Player ID Upload -->
+  <main id="page-id-upload" class="page">
+    <div class="wrap">
+      <section class="stat" style="padding:0"><div class="stat-content" style="padding-bottom:8px"><h2 style="margin:0 0 6px 0">Player ID Upload</h2><p style="margin:0;color:#6b7280">Enter a Player ID and submit for approval.</p></div></section>
+      <div class="form">
+        <div class="control">
+          <label for="playerIdInput">Player ID</label>
+          <input id="playerIdInput" type="text" placeholder="Enter Player ID here" />
+        </div>
+        <button id="submitPlayerIdBtn" class="btn" style="background:var(--blue);box-shadow:0 8px 14px rgba(59, 130, 246, 0.25);"><i class="fa-solid fa-paper-plane"></i> Submit for Approval</button>
+      </div>
+      <h3>Pending Submissions</h3>
+      <div id="pendingList" class="player-id-list">
+        <!-- Pending IDs will be shown here -->
+      </div>
+    </div>
+  </main>
+  
+  <!-- Active Players -->
+  <main id="page-active-players" class="page">
+    <div class="wrap">
+      <section class="stat" style="padding:0"><div class="stat-content" style="padding-bottom:8px"><h2 style="margin:0 0 6px 0">Active Players</h2><p style="margin:0;color:#6b7280">List of your approved player IDs.</p></div></section>
+      <div id="activeList" class="player-id-list">
+        <!-- Active Players will be shown here -->
+      </div>
+    </div>
+  </main>
+
+  <!-- Profile -->
+  <div id="profileOverlay" class="modal-overlay" aria-hidden="true"><div class="sheet" role="dialog" aria-label="Profile"><header><span>Profile</span><button id="profileClose" class="close"><i class="fa-solid fa-xmark"></i></button></header><div class="wrap" style="padding-top:10px"><div class="saved-card"><div style="display:flex;justify-content:space-between;align-items:center"><div><b>Aff ID:</b> <span id="pf_affId">-</span></div><button class="copy-btn" data-copy="pf_affId"><i class="fa-solid fa-copy"></i> Copy</button></div><div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px"><div><b>Password:</b> <span id="pf_password">-</span></div><button class="copy-btn" data-copy="pf_password"><i class="fa-solid fa-copy"></i> Copy</button></div></div></div></div></div>
+
+  <div id="toast" class="toast">Done</div>
+
+  <script>
+    // ===== Parse init (Back4App) =====
+    const PARSE_APP_ID = 'lBNWK4eNEL4XbkloJSd8H6CewWOgc86gLQcU4LI4';
+    const PARSE_JS_KEY = 'EV2JdylZuPhlIYOLJaueMxtGSLb4Ve75T5hwoIKv';
+    const PARSE_SERVER = 'https://parseapi.back4app.com';
+    Parse.initialize(PARSE_APP_ID, PARSE_JS_KEY);
+    Parse.serverURL = PARSE_SERVER;
+
+    // ===== Parse Classes =====
+    const Balance = Parse.Object.extend('Balance');
+    const Tx = Parse.Object.extend('BalanceTransaction');
+    const Commission = Parse.Object.extend('Commission');
+    const PlayerID = Parse.Object.extend('PlayerID'); // NEW CLASS
+
+    // ===== DOM refs =====
+    const el = {
+      appTitle: document.getElementById('appTitle'), backBtn: document.getElementById('backBtn'),
+      profileBtn: document.getElementById('profileBtn'), menuBtn: document.getElementById('menuBtn'),
+      drawer: document.getElementById('drawer'), drawerClose: document.getElementById('drawerClose'),
+      overlay: document.getElementById('drawerOverlay'),
+      menuPromo: document.getElementById('menuPromo'), menuCommission: document.getElementById('menuCommission'),
+      menuIdUpload: document.getElementById('menuIdUpload'), menuActivePlayers: document.getElementById('menuActivePlayers'),
+      menuLogout: document.getElementById('menuLogout'),
+      pageAuth: document.getElementById('page-auth'), pageDashboard: document.getElementById('page-dashboard'),
+      pagePromo: document.getElementById('page-promo'), pageCommission: document.getElementById('page-commission'),
+      pageIdUpload: document.getElementById('page-id-upload'), pageActivePlayers: document.getElementById('page-active-players'),
+      tabRegister: document.getElementById('tabRegister'), tabLogin: document.getElementById('tabLogin'),
+      boxRegister: document.getElementById('boxRegister'), boxLogin: document.getElementById('boxLogin'),
+      r_affId: document.getElementById('r_affId'), r_password: document.getElementById('r_password'),
+      btnRegen: document.getElementById('btnRegen'), btnRegister: document.getElementById('btnRegister'),
+      l_affId: document.getElementById('l_affId'), l_password: document.getElementById('l_password'),
+      btnLogin: document.getElementById('btnLogin'),
+      available: document.getElementById('available'), today: document.getElementById('today'),
+      currentMonth: document.getElementById('currentMonth'), days30: document.getElementById('days30'),
+      total: document.getElementById('total'), refreshBtn: document.getElementById('refreshBtn'),
+      codeList: document.getElementById('codeList'),
+      platform: document.getElementById('platform'), c_userId: document.getElementById('c_userId'),
+      commissionSaveBtn: document.getElementById('commissionSaveBtn'),
+      commissionLockedNote: document.getElementById('commissionLockedNote'),
+      commissionSavedCard: document.getElementById('commissionSavedCard'),
+      s_platform: document.getElementById('s_platform'), s_c_userId: document.getElementById('s_c_userId'),
+      playerIdInput: document.getElementById('playerIdInput'), submitPlayerIdBtn: document.getElementById('submitPlayerIdBtn'),
+      pendingList: document.getElementById('pendingList'), activeList: document.getElementById('activeList'),
+      profileOverlay: document.getElementById('profileOverlay'), profileClose: document.getElementById('profileClose'),
+      pf_affId: document.getElementById('pf_affId'), pf_password: document.getElementById('pf_password'),
+      toast: document.getElementById('toast'),
+    };
+
+    const state = {
+      page: 'auth',
+      promoCodes: ['MX955','AVITORWIN','LKR9500'],
+      commission: { locked:false, details:null },
+      commissionSub: null, awSubs: { balance: null, today: null },
+      playerIdSub: null // LiveQuery for Player IDs
+    };
+
+    // ===== Helpers =====
+    const showToast = (msg) => { el.toast.textContent = msg; el.toast.classList.add('show'); setTimeout(()=>el.toast.classList.remove('show'), 1400); };
+    const fmt = (n) => `Rs ${Number(n||0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}`;
+    const rand = (min,max)=>Math.floor(Math.random()*(max-min+1))+min;
+    const genLetters = (n)=>Array.from({length:n},()=>String.fromCharCode(65+rand(0,25))).join('');
+    const genDigits = (n)=>Array.from({length:n},()=>String(rand(0,9))).join('');
+    const setAmount = (node, val)=>{ node.textContent = fmt(val); node.classList.toggle('neg', val < 0); };
+    const TZ_MINUTES = 330;
+    function toTZ(d){ const diff = TZ_MINUTES - d.getTimezoneOffset(); return new Date(d.getTime() + diff*60000); }
+    function fromTZ(d){ const diff = TZ_MINUTES - (new Date().getTimezoneOffset()); return new Date(d.getTime() - diff*60000); }
+    function startEndOfTodayTZ(){ const now = new Date(); const l = toTZ(now); const s = new Date(l); s.setHours(0,0,0,0); const e = new Date(l); e.setHours(23,59,59,999); return { startUTC: fromTZ(s), endUTC: fromTZ(e) }; }
+    function startOfMonthTZ(){ const now = new Date(); const l = toTZ(now); const s = new Date(l); s.setDate(1); s.setHours(0,0,0,0); return fromTZ(s); }
+    let midnightTimer = null;
+    function msUntilNextMidnightTZ(){ const { endUTC } = startEndOfTodayTZ(); const ms = endUTC.getTime() - Date.now() + 5; return Math.max(ms, 500); }
+    function scheduleMidnightRollover(){ if(midnightTimer) clearTimeout(midnightTimer); midnightTimer = setTimeout(async ()=>{ await tearDownAWLive(); if(state.page==='dashboard'){ setAmount(el.today, 0); await refreshAllStats(); await ensureAWLive(); showToast('New day started'); } scheduleMidnightRollover(); }, msUntilNextMidnightTZ()); }
+    function openDrawer(){ el.drawer.classList.add('open'); el.overlay.classList.add('show'); }
+    function closeDrawer(){ el.drawer.classList.remove('open'); el.overlay.classList.remove('show'); }
+
+    function setPage(name){
+      const prev = state.page;
+      state.page = name;
+      const needAuth = !['auth'].includes(name);
+      const current = Parse.User.current();
+
+      if(needAuth && !current){ name='auth'; state.page='auth'; }
+
+      document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+      document.getElementById(`page-${name}`).classList.add('active');
+
+      const titles = {
+        'dashboard': 'Pulse Dashboard', 'promo': 'Promo Codes', 'commission': 'Widrower Comison',
+        'id-upload': 'Player ID Upload', 'active-players': 'Active Players', 'auth': 'Welcome'
+      };
+      el.appTitle.textContent = titles[name] || 'Pulse Dashboard';
+
+      el.backBtn.classList.toggle('show', name !== 'dashboard' && name !== 'auth');
+      const onAuth = name==='auth';
+      el.profileBtn.classList.toggle('hide', onAuth);
+      el.menuBtn.classList.toggle('hide', onAuth);
+      closeDrawer();
+
+      if(prev==='dashboard' && name!=='dashboard'){ tearDownAWLive(); }
+      if (prev === 'id-upload' || prev === 'active-players') { tearDownPlayerIDLive(); }
+
+      if(name==='promo'){ renderPromoList(); }
+      if(name==='commission'){ loadCommission().then(()=>{ renderCommissionPage(); ensureCommissionLive(); }); }
+      if(name==='dashboard'){ refreshAllStats(); ensureAWLive(); scheduleMidnightRollover(); }
+      if(name==='id-upload' || name==='active-players'){ renderPlayerLists(); ensurePlayerIDLive(); }
+    }
+
+    // ===== Auth =====
+    function updateRegFields(){ const affId = genDigits(5); const password = genLetters(4); el.r_affId.value = affId; el.r_password.value = password; }
+    el.tabRegister.addEventListener('click', ()=>{ el.tabRegister.classList.add('active'); el.tabLogin.classList.remove('active'); el.boxRegister.style.display='block'; el.boxLogin.style.display='none'; });
+    el.tabLogin.addEventListener('click', ()=>{ el.tabLogin.classList.add('active'); el.tabRegister.classList.remove('active'); el.boxLogin.style.display='block'; el.boxRegister.style.display='none'; });
+    el.btnRegen.addEventListener('click', updateRegFields);
+    el.btnRegister.addEventListener('click', async ()=>{ try{ const affId = (el.r_affId.value||'').trim(); const password = (el.r_password.value||'').trim().toUpperCase(); if(!/^\d{5}$/.test(affId) || !/^[A-Z]{4}$/.test(password)){ showToast('Generate first'); return; } const user = new Parse.User(); user.set('username', affId); user.set('password', password); user.set('affId', affId); user.set('plainPassword', password); await user.signUp(); showToast('Registered & logged in'); setPage('dashboard'); }catch(err){ if(err.code===202) { updateRegFields(); showToast('Aff ID exists. Regenerated'); } else showToast('Register failed'); } });
+    el.btnLogin.addEventListener('click', async ()=>{ try{ const affId = (el.l_affId.value||'').trim(); const password = (el.l_password.value||'').trim().toUpperCase(); await Parse.User.logIn(affId, password); el.l_password.value=''; showToast('Logged in'); setPage('dashboard'); }catch(err){ showToast('Invalid Aff ID or Password'); } });
+    async function logout(){ try{ await Parse.User.logOut(); }catch{} if(state.commissionSub){ try{ await state.commissionSub.unsubscribe(); }catch{} state.commissionSub=null; } await tearDownAWLive(); await tearDownPlayerIDLive(); setPage('auth'); showToast('Logged out'); }
+
+    // ===== Dashboard Logic =====
+    async function fetchAvailableFor(affId){ const q=new Parse.Query(Balance); q.equalTo('affId',affId); const o=await q.first(); return o? (o.get('available')||0) : 0; }
+    async function sumTxForAff(affId, {from=null, to=null}={}){ let total = 0; let last = null; while(true){ const q = new Parse.Query(Tx); q.equalTo('affId', affId); if(from) q.greaterThanOrEqualTo('createdAt', from); if(to) q.lessThan('createdAt', to); if(last) q.greaterThan('createdAt', last); q.ascending('createdAt'); q.limit(1000); const list = await q.find(); total += list.reduce((s,t)=> s + Number(t.get('delta')||0), 0); if(list.length < 1000) break; last = list[list.length-1].get('createdAt'); } return total; }
+    async function fetchTodayForTZ(affId){ const { startUTC, endUTC } = startEndOfTodayTZ(); return sumTxForAff(affId, { from: startUTC, to: endUTC }); }
+    async function refreshAllStats(){ const u=Parse.User.current(); if(!u) return; const aff=u.get('affId')||u.get('username'); const [av,today] = await Promise.all([ fetchAvailableFor(aff), fetchTodayForTZ(aff) ]); setAmount(el.available, av); setAmount(el.today, today); const [cm, tot] = await Promise.all([ sumTxForAff(aff, { from: startOfMonthTZ() }), sumTxForAff(aff) ]); setAmount(el.currentMonth, cm); setAmount(el.total, tot); const nowTZ = toTZ(new Date()); const d30 = new Date(nowTZ); d30.setDate(d30.getDate()-30); d30.setHours(0,0,0,0); const d30UTC = fromTZ(d30); const last30 = await sumTxForAff(aff, { from: d30UTC }); setAmount(el.days30, last30); }
+    async function ensureAWLive(){ const u=Parse.User.current(); if(!u) return; const aff=u.get('affId')||u.get('username'); if(!state.awSubs.balance){ const qb=new Parse.Query(Balance); qb.equalTo('affId',aff); try{ const sub=await qb.subscribe(); state.awSubs.balance=sub; const onB=async obj=>{ if(obj && obj.get('affId')!==aff) return; const v=obj? (obj.get('available')||0) : await fetchAvailableFor(aff); setAmount(el.available, v); }; sub.on('create', onB); sub.on('update', onB); sub.on('delete', ()=>setAmount(el.available,0)); }catch(e){ console.warn('Balance live failed',e); } } if(!state.awSubs.today){ const { startUTC, endUTC } = startEndOfTodayTZ(); const qt=new Parse.Query(Tx); qt.equalTo('affId',aff); qt.greaterThanOrEqualTo('createdAt', startUTC); qt.lessThan('createdAt', endUTC); try{ const sub=await qt.subscribe(); state.awSubs.today=sub; const recalc=async ()=>{ const t=await fetchTodayForTZ(aff); setAmount(el.today,t); }; sub.on('create', recalc); sub.on('update', recalc); sub.on('delete', recalc); }catch(e){ console.warn('Today live failed',e); } } }
+    async function tearDownAWLive(){ for(const k of Object.keys(state.awSubs)){ if(state.awSubs[k]){ try{ await state.awSubs[k].unsubscribe(); }catch{} state.awSubs[k]=null; } } if(midnightTimer){ clearTimeout(midnightTimer); midnightTimer=null; } }
+    el.refreshBtn.addEventListener('click', refreshAllStats);
+
+    // ===== Promo =====
+    function renderPromoList(){ el.codeList.innerHTML = ''; state.promoCodes.forEach(code=>{ const div = document.createElement('div'); div.className='code-card'; div.innerHTML = `<div class="code"><i class="fa-solid fa-ticket"></i> <span>${code}</span></div><button class="copy-btn" data-code="${code}"><i class="fa-solid fa-copy"></i> Copy</button>`; el.codeList.appendChild(div); }); el.codeList.querySelectorAll('.copy-btn').forEach(btn=>{ btn.addEventListener('click', ()=>copyText(btn.dataset.code)); }); }
+    async function copyText(text){ try{ if(navigator.clipboard && window.isSecureContext){ await navigator.clipboard.writeText(text); } else { const ta=document.createElement('textarea'); ta.value=text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); } showToast(`Copied: ${text}`); }catch{ showToast('Copy failed'); } }
+
+    // ===== Widrower Comison =====
+    function commissionQueryForCurrent(){ const q = new Parse.Query(Commission); q.equalTo('user', Parse.User.current()); return q; }
+    async function loadCommission(){ if(!Parse.User.current()){ state.commission={locked:false,details:null}; return; } try{ const obj = await commissionQueryForCurrent().first({useMasterKey:false}); if(obj){ state.commission.locked = !!obj.get('locked'); state.commission.details = { platform: obj.get('platform'), userId: obj.get('userId'), objectId: obj.id }; }else{ state.commission.locked = false; state.commission.details = null; } }catch(e){ state.commission.locked=false; state.commission.details=null; } }
+    function renderCommissionPage(){ const d = state.commission.details || {}; el.platform.value = d.platform || ''; el.c_userId.value = d.userId || ''; const locked = state.commission.locked; [el.platform, el.c_userId].forEach(i=>i.disabled=locked); el.commissionSaveBtn.style.display = locked ? 'none' : 'flex'; el.commissionLockedNote.style.display = locked ? 'flex' : 'none'; if(locked){ el.commissionSavedCard.style.display='block'; el.s_platform.textContent = d.platform || '-'; el.s_c_userId.textContent = d.userId || '-'; }else{ el.commissionSavedCard.style.display='none'; } }
+    el.commissionSaveBtn.addEventListener('click', async ()=>{ const platform = el.platform.value.trim(); const userId = el.c_userId.value.trim(); if(!platform){ showToast('Select platform'); return;} if(!userId){ showToast('Enter User ID'); return;} try{ const existing = await commissionQueryForCurrent().first(); if(existing){ showToast('Already saved'); await loadCommission(); renderCommissionPage(); return;} const obj = new Commission(); obj.set('user', Parse.User.current()); obj.set('platform', platform); obj.set('userId', userId); obj.set('locked', true); const acl = new Parse.ACL(Parse.User.current()); obj.setACL(acl); await obj.save(); await loadCommission(); renderCommissionPage(); showToast('Saved & locked'); }catch(err){ showToast('Save failed'); } });
+    async function ensureCommissionLive(){ if(state.commissionSub || !Parse.User.current()) return; try{ const q = commissionQueryForCurrent(); const sub = await q.subscribe(); state.commissionSub = sub; const refreshFrom = async (obj)=>{ if(!obj) { await loadCommission(); renderCommissionPage(); return; } if(obj.get('user')?.id === Parse.User.current().id){ state.commission.locked = !!obj.get('locked'); state.commission.details = { platform: obj.get('platform'), userId: obj.get('userId'), objectId: obj.id }; renderCommissionPage(); }else{ await loadCommission(); renderCommissionPage(); } }; sub.on('create', refreshFrom); sub.on('update', refreshFrom); sub.on('delete', async ()=>{ state.commission={locked:false,details:null}; renderCommissionPage(); }); }catch(e){ console.warn('Commission LiveQuery failed', e); } }
+
+    // ===== NEW: Player ID Upload Logic =====
+    async function handlePlayerIdSubmit() {
+      const playerId = el.playerIdInput.value.trim();
+      if (!playerId) { showToast('Please enter a Player ID'); return; }
+      
+      const user = Parse.User.current();
+      if (!user) { return; }
+
+      // Prevent duplicate pending submissions
+      const checkQuery = new Parse.Query(PlayerID);
+      checkQuery.equalTo('user', user);
+      checkQuery.equalTo('playerId', playerId);
+      const existing = await checkQuery.first();
+      if(existing) {
+        showToast(`ID ${playerId} already submitted.`);
+        return;
+      }
+
+      const newId = new PlayerID();
+      newId.set('playerId', playerId);
+      newId.set('status', 'pending');
+      newId.set('user', user);
+      newId.set('affId', user.get('affId') || user.get('username'));
+      
+      const acl = new Parse.ACL(user);
+      newId.setACL(acl); // Only the user can read their own submissions
+
+      try {
+        await newId.save();
+        showToast('Player ID submitted for approval');
+        el.playerIdInput.value = '';
+        renderPlayerLists(); // Manually update UI immediately
+      } catch (error) {
+        showToast('Submission failed. Please try again.');
+        console.error("Error submitting Player ID:", error);
+      }
+    }
+    el.submitPlayerIdBtn.addEventListener('click', handlePlayerIdSubmit);
+    
+    async function renderPlayerLists() {
+      const user = Parse.User.current();
+      if (!user) return;
+      
+      const query = new Parse.Query(PlayerID);
+      query.equalTo('user', user);
+      query.descending('createdAt');
+      const results = await query.find();
+
+      let pendingHTML = '';
+      let activeHTML = '';
+
+      results.forEach(item => {
+        const id = item.get('playerId');
+        if (item.get('status') === 'pending') {
+          pendingHTML += `<div class="player-id-card">
+              <div class="player-id"><i class="fa-solid fa-user-clock" style="color:var(--amber)"></i><span>${id}</span></div>
+              <div class="status-badge pending">PENDING</div>
+            </div>`;
+        } else if (item.get('status') === 'approved') {
+          activeHTML += `<div class="player-id-card">
+              <div class="player-id"><i class="fa-solid fa-user-check" style="color:var(--green)"></i><span>${id}</span></div>
+              <i class="fa-solid fa-circle-check" style="color:var(--green); font-size: 22px;"></i>
+            </div>`;
+        }
+      });
+      
+      el.pendingList.innerHTML = pendingHTML || '<div class="empty-state">No pending IDs.</div>';
+      el.activeList.innerHTML = activeHTML || '<div class="empty-state">No active players yet.</div>';
+    }
+
+    async function ensurePlayerIDLive() {
+      if (state.playerIdSub || !Parse.User.current()) return;
+      try {
+        const query = new Parse.Query(PlayerID);
+        query.equalTo('user', Parse.User.current());
+        const sub = await query.subscribe();
+        state.playerIdSub = sub;
+        sub.on('open', renderPlayerLists);
+        sub.on('create', renderPlayerLists);
+        sub.on('update', renderPlayerLists);
+        sub.on('delete', renderPlayerLists);
+      } catch (e) { console.warn("PlayerID LiveQuery failed", e); }
+    }
+
+    async function tearDownPlayerIDLive() {
+      if (state.playerIdSub) {
+        try { await state.playerIdSub.unsubscribe(); } catch {}
+        state.playerIdSub = null;
+      }
+    }
+
+    // ===== Profile sheet =====
+    function openProfile(){ const u = Parse.User.current(); if(!u){ setPage('auth'); return; } el.pf_affId.textContent = u.get('affId') || u.get('username') || '-'; el.pf_password.textContent = u.get('plainPassword') || '(hidden)'; document.getElementById('profileOverlay').classList.add('show'); }
+    function closeProfile(){ document.getElementById('profileOverlay').classList.remove('show'); }
+    document.getElementById('profileClose').addEventListener('click', closeProfile);
+    document.getElementById('profileOverlay').addEventListener('click', (e)=>{ if(e.target.id==='profileOverlay') closeProfile(); });
+    document.getElementById('profileOverlay').addEventListener('click', (e)=>{ const btn = e.target.closest('.copy-btn'); if(!btn) return; const id = btn.getAttribute('data-copy'); const text = document.getElementById(id).textContent; copyText(text); });
+
+    // ===== Events / Navigation =====
+    el.menuBtn.addEventListener('click', openDrawer);
+    el.drawerClose.addEventListener('click', closeDrawer);
+    el.overlay.addEventListener('click', closeDrawer);
+    el.profileBtn.addEventListener('click', openProfile);
+    el.menuLogout.addEventListener('click', (e)=>{ e.preventDefault(); logout(); });
+    el.backBtn.addEventListener('click', ()=> setPage('dashboard'));
+    el.menuPromo.addEventListener('click', (e)=>{ e.preventDefault(); setPage('promo'); });
+    el.menuCommission.addEventListener('click', (e)=>{ e.preventDefault(); setPage('commission'); });
+    el.menuIdUpload.addEventListener('click', e => { e.preventDefault(); setPage('id-upload'); });
+    el.menuActivePlayers.addEventListener('click', e => { e.preventDefault(); setPage('active-players'); });
+    document.addEventListener('keydown', (e)=>{ if(e.key==='Escape'){ closeDrawer(); if(!['dashboard','auth'].includes(state.page)) setPage('dashboard'); } });
+    document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible' && state.page==='dashboard'){ refreshAllStats(); } });
+
+    // ===== Init =====
+    async function init(){ const current = await Parse.User.currentAsync(); if(current){ setPage('dashboard'); } else { updateRegFields(); setPage('auth'); } renderPromoList(); }
+    init();
+  </script>
+</body>
+</html>
